@@ -78,6 +78,19 @@ SUITES: tuple[Suite, ...] = (
         config="tests/configs/nrt/tennis/tennis_court_detection.yaml",
         count_columns=("TP", "FP", "FN"),
     ),
+    Suite(
+        id="tennis_events",
+        title="Tennis events",
+        page="Tennis-events",
+        main_metric="F1-Score",
+        description=(
+            "Ball events (serve, hit, bounce): an annotated event is found when an event of "
+            "the same type is predicted at most 0.1 s away. F1 per type and over all types."
+        ),
+        evaluator="tests.evaluation.event_evaluation:EventEvaluator",
+        config="tests/configs/nrt/tennis/tennis_events.yaml",
+        count_columns=("GT", "TP", "FP", "FN"),
+    ),
 )
 SUITES_BY_ID = {suite.id: suite for suite in SUITES}
 

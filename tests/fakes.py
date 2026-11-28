@@ -56,6 +56,15 @@ class FakeBallModel(Model[TennisAnalysis]):
             frame.ball = TennisBall(position, confidence=0.9) if frame.id % every == 0 else None
 
 
+class FakeEventModel(Model[TennisAnalysis]):
+    """Writes ``config["events"]`` = ``{frame id: "serve" | "hit" | "bounce"}`` on the frames."""
+
+    def run(self, video_reader: VideoReader, analysis: TennisAnalysis) -> None:
+        events = {int(frame_id): event for frame_id, event in self.config["events"].items()}
+        for frame in analysis.frames:
+            frame.event = events.get(frame.id)
+
+
 class FakeTrackingModel(Model[TennisAnalysis]):
     """Writes ``config["tracks"][frame id]`` as the players of each frame.
 

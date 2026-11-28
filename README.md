@@ -361,7 +361,8 @@ data = run_pipeline(
         "keypoints": [[120.1, 80.2], "... 14 points ..."],
         "confidences": [0.95, "..."],
         "matrix": [[ "... 3x3 image→metres ..." ]]
-      }
+      },
+      "event": "bounce"
     }
   ],
   "final_stats": {
@@ -373,7 +374,7 @@ data = run_pipeline(
 }
 ```
 
-Format rules: `ball` and `homography` are always present (`null` when missing). Inside a player, ball or homography, a field whose value is `None` is **left out** of the JSON (no `"track_id": null`): the tracking evaluator relies on `player.get("player_id", player.get("track_id"))`. Old files that still use `"position"` for a player box are read as `bbox`.
+Format rules: `ball` and `homography` are always present (`null` when missing). `event` (`"serve"`, `"hit"` or `"bounce"`, on the frame of the contact, see `TENNIS_EVENTS` in `tennis_frame.py`) is only written on the frames that have one. Inside a player, ball or homography, a field whose value is `None` is **left out** of the JSON (no `"track_id": null`): the tracking evaluator relies on `player.get("player_id", player.get("track_id"))`. Old files that still use `"position"` for a player box are read as `bbox`.
 
 `homography` is written by `TennisCourtModel`: 14 court keypoints + confidences, plus an OpenCV `matrix` (3×3) mapping **image pixels → court metres** (origin = net centre) when ≥4 confident points allow `findHomography`.
 
@@ -981,6 +982,7 @@ Registered once in [`tests/nrt/suites.py`](tests/nrt/suites.py) (id, title, conf
 | `tennis_ball_detection` | `BallEvaluator` | `<video>.csv` (`frame, x, y`) | clips |
 | `tennis_players` | `PlayerEvaluator` | `<clip dir>/gt/gt.txt` (MOT) | clips |
 | `tennis_court_detection` | `CourtEvaluator` | YOLO-pose `.txt` | still images |
+| `tennis_events` | `EventEvaluator` | `<video>.csv` (`frame, x, y, event`, from the ball annotator) | clips |
 
 All evaluators share [`tests/evaluation/base.py`](tests/evaluation/base.py): list the samples, score each one (one row), combine the rows (TOTAL). Counts are summed for TOTAL, so Precision / Recall / F1 of TOTAL are computed on all the samples together.
 
@@ -1022,6 +1024,16 @@ There is no Accuracy (TN would mix frames and boxes) and no mAP (the pipeline ou
 ### Metric definitions — court (`CourtEvaluator`)
 
 Matching **by keypoint id** (0–13) at `match_threshold` × box size: TP / FP / FN → Precision, Recall, F1. Plus `PCK@t` (share of visible keypoints closer than `t` × box size) and `OKS`, averaged over the images for TOTAL.
+
+### Metric definitions — events (`EventEvaluator`)
+
+Annotation: the `event` column of the ball annotator CSV (`serve` / `hit` / `bounce`, frame of the contact). Prediction: `frame.event` in the pipeline output.
+
+- An annotated event is found (**TP**) when a predicted event **of the same type** is at most `tolerance_s` seconds away (default `0.1` s: 5 frames at 50 fps, 6 at 60 fps). Matching is one-to-one, closest pairs first, type by type. Predicted events left = **FP**, annotated events left = **FN**.
+- `Precision` / `Recall` / `F1-Score` over all types; `Serve F1`, `Hit F1`, `Bounce F1` per type. A clip with nothing to find and nothing predicted for a type (no serve in a clip that starts mid-rally) scores `1.0` for that type.
+- `Timing error (ms)`: mean |predicted − annotated| of the TP (report only, not in the baseline).
+- The event clips (`datasets/tennis/event_detection/test_regression/`) only have the ball clicked on the event frames: keep them **out of** the ball suite folder, which reads every CSV row as reviewed.
+- No event detector yet: the suite runs the ball model only and its baseline is `0` (except the types with nothing to find). Adding the detector (a stat writing `frame.event`) changes the context, so the baseline is regenerated then.
 
 ### Baseline files
 
@@ -1113,7 +1125,7 @@ Three workflows:
 | **NRT Nightly** | [`.github/workflows/nrt-nightly.yml`](.github/workflows/nrt-nightly.yml) | Full NRT on `main` every night (Python 3.11, no path filter) |
 | **Frontend** | [`.github/workflows/frontend.yml`](.github/workflows/frontend.yml) | `npm ci`, ESLint, Vitest, type check + build of `frontend/` (only when `frontend/` changes) |
 
-Model scores from the latest NRT on `main` are published to the repository **Wiki → Home** page (auto-generated charts from ball + player + court `report.json` files).
+Model scores from the latest NRT on `main` are published to the repository **Wiki → Home** page (auto-generated charts from the `report.json` of every suite: ball, players, court, events).
 
 ### Tests (`pr-tests.yml`)
 
@@ -1191,10 +1203,10 @@ Then:
 
 1. Install CPU `torch` + `torchvision` + `requirements-test.txt` (Python 3.11)
 2. Cache `~/.cache/huggingface` (keyed on ball / players / court NRT configs)
-3. `pytest tests/nrt/tennis -m nrt` with `SPORTAI_DEVICE=cpu` (ball + players + court)
+3. `pytest tests/nrt/tennis -m nrt` with `SPORTAI_DEVICE=cpu` (every suite: ball, players, court, events)
 4. Append ball / players / court `report.md` files to the GitHub Step Summary
 5. Upload artefacts: all three report folders + baseline JSON files
-6. On `main` only: publish Wiki Home via [`.github/actions/publish-wiki`](.github/actions/publish-wiki) (ball + player + court reports)
+6. On `main` only: publish Wiki Home via [`.github/actions/publish-wiki`](.github/actions/publish-wiki) (every suite report)
 
 `update_baseline` from `workflow_dispatch` is passed only to this job. Timeout is **90** minutes.
 
@@ -1210,7 +1222,7 @@ If `HF_TOKEN` is missing (e.g. PR from a fork), the NRT step is skipped with a w
 
 ### NRT Nightly (`nrt-nightly.yml`)
 
-Runs the full tennis NRT (ball + players + court) on the default branch (`main`) without the path filter.
+Runs the full tennis NRT (every suite: ball, players, court, events) on the default branch (`main`) without the path filter.
 
 | Trigger | When |
 |---------|------|
@@ -1247,7 +1259,9 @@ Expected Hub layout:
 rnouteau/sportai-test-data          # dataset (private)
 ├── tennis/ball_detection/test/     # *.mp4 + *.csv
 ├── tennis/player_detection/test/   # *.mp4 + *_players.csv
-└── tennis/court_detection/test/    # images + YOLO-pose *.txt (14 kpts)
+├── tennis/player_tracking/test_regression/  # <clip>/<clip>.mp4 + <clip>/gt/gt.txt (MOT)
+├── tennis/court_detection/test/    # images + YOLO-pose *.txt (14 kpts)
+└── tennis/event_detection/test_regression/  # <clip>/<clip>.mp4 + <clip>/<clip>.csv (events)
 
 rnouteau/sportai-models             # model repo (private)
 ├── tennis/ball/TENNIS_BALL_MODEL_04_11_2026.pt
@@ -1265,7 +1279,8 @@ hf repos create rnouteau/sportai-test-data --repo-type dataset --private
 hf upload rnouteau/sportai-test-data datasets/tennis/ball_detection/test tennis/ball_detection/test --repo-type dataset
 hf upload rnouteau/sportai-test-data datasets/tennis/player_detection/test tennis/player_detection/test --repo-type dataset
 hf upload rnouteau/sportai-test-data datasets/tennis/court_detection/test tennis/court_detection/test --repo-type dataset
-hf repos tag create rnouteau/sportai-test-data v3 --repo-type dataset
+hf upload rnouteau/sportai-test-data datasets/tennis/event_detection/test_regression tennis/event_detection/test_regression --repo-type dataset
+hf repos tag create rnouteau/sportai-test-data v5 --repo-type dataset
 
 hf repos create rnouteau/sportai-models --private
 hf upload rnouteau/sportai-models models/TENNIS_BALL_MODEL_04_11_2026.pt tennis/ball/TENNIS_BALL_MODEL_04_11_2026.pt
@@ -1273,7 +1288,7 @@ hf upload rnouteau/sportai-models models/TENNIS_PLAYER_MODEL_17_11_2026.pt tenni
 hf upload rnouteau/sportai-models models/TENNIS_COURT_MODEL_18_11_2026.pt tennis/court/TENNIS_COURT_MODEL_18_11_2026.pt
 ```
 
-NRT configs pin dataset revisions separately: **ball → `v1`**, **players → `v2`**, **court → `v3`**. Tag new dataset snapshots when you change a subset.
+NRT configs pin dataset revisions separately: **ball → `v1`**, **players → `v4`**, **court → `v3`**, **events → `v5`**. Tag new dataset snapshots when you change a subset.
 
 For GitHub Actions, create a **read-only** token at [huggingface.co/settings/tokens](https://huggingface.co/settings/tokens) and store it as the `HF_TOKEN` repository secret.
 

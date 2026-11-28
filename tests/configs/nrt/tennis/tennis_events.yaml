@@ -1,0 +1,23 @@
+# Ball events (serve / hit / bounce). No event detector yet: the baseline is the
+# starting point (0), the detector will be added to `stats` with the models it needs.
+analysis: pipeline.objects.tennis.TennisAnalysis
+models:
+  - name: pipeline.models.tennis.TennisBallModel
+    config:
+      device: "cpu"
+      threshold: 0.5
+      weight: "./models/TENNIS_BALL_MODEL_04_11_2026.pt"
+dataset:
+  local_dir: ./datasets/tennis/event_detection/test_regression
+  repo_id: rnouteau/sportai-test-data
+  revision: v5
+  subset: tennis/event_detection/test_regression
+weights:
+  repo_id: rnouteau/sportai-models
+  filename: tennis/ball/TENNIS_BALL_MODEL_04_11_2026.pt
+evaluation:
+  tolerance_s: 0.1
+regression:
+  baseline: tests/baselines/tennis/tennis_events.json
+  metrics: [Precision, Recall, F1-Score, Serve F1, Hit F1, Bounce F1]
+  tolerance: 0.01

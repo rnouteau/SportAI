@@ -17,7 +17,7 @@ from scripts.render_wiki_home import (
     sparkline,
     suite_status,
 )
-from tests.nrt.suites import SUITES_BY_ID
+from tests.nrt.suites import SUITES, SUITES_BY_ID
 
 PLAYERS = SUITES_BY_ID["tennis_players"]
 BALL = SUITES_BY_ID["tennis_ball_detection"]
@@ -133,13 +133,9 @@ def test_render_wiki_pages_and_history() -> None:
 
     pages, history = render_wiki(reports, old, _run())
 
-    assert set(pages) == {
-        "Home.md",
-        "_Sidebar.md",
-        "Tennis-ball-detection.md",
-        "Tennis-players.md",
-        "Tennis-court-detection.md",
-    }
+    # One page per suite of the registry, even those without a report
+    assert set(pages) == {"Home.md", "_Sidebar.md", *(f"{suite.page}.md" for suite in SUITES)}
+    assert "Tennis-court-detection.md" in pages
     home = pages["Home.md"]
     assert "[Tennis players](Tennis-players) | IDF1 | 0.8000 | 0.8000 | 0" in home
     assert "✅ same as baseline" in home

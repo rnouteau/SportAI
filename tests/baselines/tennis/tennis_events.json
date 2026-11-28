@@ -1,0 +1,107 @@
+{
+  "context": {
+    "device": "cpu",
+    "dataset_revision": "v5",
+    "TennisBallModel.weights": "TENNIS_BALL_MODEL_04_11_2026.pt",
+    "TennisBallModel.threshold": 0.5,
+    "evaluation.tolerance_s": 0.1
+  },
+  "videos": {
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_18275_18478.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_2094_2720.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_5255_5620.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 1.0,
+      "Bounce F1": 0.0
+    },
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_7173_7472.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_801_966.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Alexander Zverev vs_cut_3_776.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_1744_1928.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_3354_3847.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_4927_5478.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 1.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_7478_7899.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_9376_9914.mp4": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    },
+    "TOTAL": {
+      "Precision": 0.0,
+      "Recall": 0.0,
+      "F1-Score": 0.0,
+      "Serve F1": 0.0,
+      "Hit F1": 0.0,
+      "Bounce F1": 0.0
+    }
+  }
+}

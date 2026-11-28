@@ -96,6 +96,18 @@ def test_ball_and_homography_are_null_when_missing() -> None:
     assert frame.to_dict() == {"id": 0, **EMPTY_TENNIS_FRAME}
 
 
+def test_event_is_left_out_when_none_and_round_trips() -> None:
+    assert "event" not in TennisFrame(id=0).to_dict()
+    frame = TennisFrame.from_dict({"id": 3, **EMPTY_TENNIS_FRAME, "event": "bounce"})
+    assert frame.event == "bounce"
+    assert frame.to_dict() == {"id": 3, **EMPTY_TENNIS_FRAME, "event": "bounce"}
+
+
+def test_event_is_validated() -> None:
+    with pytest.raises(ValueError, match="event must be one of"):
+        TennisFrame(id=0, event="smash")
+
+
 def test_ball_fields() -> None:
     ball = TennisBall.from_dict({"position": [1, 2], "confidence": 0.8, "velocity": 3})
     assert (ball.position, ball.confidence, ball.velocity) == ([1, 2], 0.8, 3)
