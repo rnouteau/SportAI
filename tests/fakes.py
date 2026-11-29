@@ -14,6 +14,7 @@ from pipeline.models.model import Model
 from pipeline.objects.position import CourtPosition
 from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
 from pipeline.objects.tennis.tennis_ball import TennisBall
+from pipeline.objects.tennis.tennis_event import TennisEvent
 from pipeline.objects.tennis.tennis_homography import TennisHomography
 from pipeline.objects.tennis.tennis_player import TennisPlayer
 from pipeline.objects.tennis.tennis_player_at_frame import TennisPlayerAtFrame
@@ -62,7 +63,8 @@ class FakeEventModel(Model[TennisAnalysis]):
     def run(self, video_reader: VideoReader, analysis: TennisAnalysis) -> None:
         events = {int(frame_id): event for frame_id, event in self.config["events"].items()}
         for frame in analysis.frames:
-            frame.event = events.get(frame.id)
+            event = events.get(frame.id)
+            frame.event = TennisEvent(type=event) if event else None
 
 
 class FakeTrackingModel(Model[TennisAnalysis]):

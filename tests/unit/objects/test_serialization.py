@@ -14,6 +14,7 @@ from pipeline.objects.position import CourtPosition
 from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
 from pipeline.objects.tennis.tennis_ball import TennisBall
 from pipeline.objects.tennis.tennis_court_schema import TennisCourtSchema
+from pipeline.objects.tennis.tennis_event import TennisEvent
 from pipeline.objects.tennis.tennis_frame import TennisFrame
 from pipeline.objects.tennis.tennis_homography import TennisHomography
 from pipeline.objects.tennis.tennis_player import TennisPlayer
@@ -98,14 +99,25 @@ def test_ball_and_homography_are_null_when_missing() -> None:
 
 def test_event_is_left_out_when_none_and_round_trips() -> None:
     assert "event" not in TennisFrame(id=0).to_dict()
-    frame = TennisFrame.from_dict({"id": 3, **EMPTY_TENNIS_FRAME, "event": "bounce"})
-    assert frame.event == "bounce"
-    assert frame.to_dict() == {"id": 3, **EMPTY_TENNIS_FRAME, "event": "bounce"}
+    data = {
+        "id": 3,
+        **EMPTY_TENNIS_FRAME,
+        "event": {"type": "bounce", "confidence": 0.7, "court": {"x": 2.0, "y": -9.5}},
+    }
+    frame = TennisFrame.from_dict(data)
+    assert frame.event == TennisEvent(type="bounce", confidence=0.7, court=CourtPosition(2.0, -9.5))
+    assert frame.to_dict() == data
 
 
-def test_event_is_validated() -> None:
-    with pytest.raises(ValueError, match="event must be one of"):
-        TennisFrame(id=0, event="smash")
+def test_event_none_fields_are_left_out() -> None:
+    assert TennisEvent(type="hit", player_id=2).to_dict() == {"type": "hit", "player_id": 2}
+
+
+def test_event_type_is_validated() -> None:
+    with pytest.raises(ValueError, match="event type must be one of"):
+        TennisEvent(type="smash")
+    with pytest.raises(ValueError, match="event type must be one of"):
+        TennisFrame.from_dict({"id": 0, "event": {"type": "net"}})
 
 
 def test_ball_fields() -> None:

@@ -27,6 +27,8 @@ stats:
   - name: pipeline.stats.tennis.TennisPlayerSideStat
   - name: pipeline.stats.tennis.TennisPlayerSelectorStat
   - name: pipeline.stats.tennis.TennisPlayerMovementStat
+  # serve / hit / bounce on frame.event (needs the ball, player_id / side, homography)
+  - name: pipeline.stats.tennis.TennisEventStat
 outputs:
   dir: ./outputs/tennis   # each run writes into <dir>/<analysis id>/ (id = cleaned video name)
   video: true             # overlay.mp4 (H.264)

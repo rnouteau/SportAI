@@ -6,16 +6,22 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
 from pipeline.objects.tennis.tennis_ball import TennisBall
+from pipeline.objects.tennis.tennis_event import TennisEvent
+from pipeline.objects.tennis.tennis_frame import TennisFrame
 from pipeline.objects.tennis.tennis_player_at_frame import TennisPlayerAtFrame
 from pipeline.render.tennis_overlay import (
     BALL_COLOR,
+    EVENT_COLORS,
     ID_PALETTE,
     PLAYER_COLOR,
     _draw_ball,
+    _draw_events,
     _draw_players,
     _player_label,
     player_color,
+    recent_events,
 )
 
 
@@ -70,3 +76,31 @@ def test_ball_is_drawn_and_a_frame_without_ball_is_left_untouched() -> None:
 
     _draw_ball(canvas, SimpleNamespace(ball=TennisBall(position=[50.0, 50.0])))
     assert (canvas == np.array(BALL_COLOR)).all(axis=2).any()
+
+
+def _rally_analysis() -> TennisAnalysis:
+    frames = [TennisFrame(id=i) for i in range(10)]
+    frames[2].ball = TennisBall(position=[50.0, 60.0])
+    frames[2].event = TennisEvent(type="hit", player_id=1)
+    frames[6].event = TennisEvent(type="bounce")  # no ball on that frame
+    return TennisAnalysis(sport="tennis", video={"fps": 10.0}, frames=frames)
+
+
+def test_recent_events_stay_for_a_few_frames() -> None:
+    analysis = _rally_analysis()
+    assert recent_events(analysis, 1, show_frames=3) == []
+    assert recent_events(analysis, 4, show_frames=3) == [(2, "hit", "HIT P1", (50, 60))]
+    assert recent_events(analysis, 5, show_frames=3) == []
+    assert recent_events(analysis, 6, show_frames=5) == [
+        (2, "hit", "HIT P1", (50, 60)),
+        (6, "bounce", "BOUNCE", None),
+    ]
+
+
+def test_event_ring_and_banner_are_drawn() -> None:
+    canvas = np.zeros((200, 300, 3), dtype=np.uint8)
+    _draw_events(canvas, _rally_analysis(), 3, show_frames=3)
+    color = np.array(EVENT_COLORS["hit"])
+    ring = canvas[60 - 15 : 60 + 16, 50 - 15 : 50 + 16].reshape(-1, 3)
+    assert (ring == color).all(axis=1).any()  # ring around the ball of the event
+    assert (canvas[10:50, 10:120] == color).all(axis=2).any()  # name of the event top-left

@@ -1,7 +1,8 @@
 """Event evaluator: the predicted ball events vs the annotated ones (``<video>.csv``).
 
 Annotation: the CSV of ``tools/ball_annotator`` (``frame, x, y, event``); only ``event`` is
-read. Prediction: ``frame["event"]`` in the pipeline output (``serve`` / ``hit`` / ``bounce``).
+read. Prediction: ``frame["event"]["type"]`` in the pipeline output (``serve`` / ``hit`` /
+``bounce``, written by ``TennisEventStat``).
 
 An annotated event is found (TP) when a predicted event **of the same type** is at most
 ``tolerance_s`` seconds away. Matching is one-to-one, closest pairs first, type by type:
@@ -20,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from pipeline.objects.tennis.tennis_frame import TENNIS_EVENTS
+from pipeline.objects.tennis.tennis_event import TENNIS_EVENTS
 from pipeline.run import run_pipeline
 from tests.evaluation.base import SampleResult, VideoEvaluator
 from tests.evaluation.metrics import Counts
@@ -46,7 +47,7 @@ def annotated_events(gt_df: pd.DataFrame) -> list[Event]:
 
 
 def predicted_events(frames: list[dict]) -> list[Event]:
-    return [(int(frame["id"]), frame["event"]) for frame in frames if frame.get("event")]
+    return [(int(frame["id"]), frame["event"]["type"]) for frame in frames if frame.get("event")]
 
 
 def match_frames(preds: Sequence[int], gts: Sequence[int], max_gap: int) -> list[tuple[int, int]]:

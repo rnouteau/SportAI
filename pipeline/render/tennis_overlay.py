@@ -24,6 +24,9 @@ PLAYER_COLOR = (255, 128, 0)
 LEGS_COLOR = (0, 215, 255)
 COURT_COLOR = (0, 255, 0)
 KEYPOINT_COLOR = (255, 0, 255)
+# Events (BGR), same colours as the ball annotator: serve green, hit orange, bounce red.
+EVENT_COLORS = {"serve": (94, 197, 34), "hit": (22, 115, 249), "bounce": (72, 29, 225)}
+EVENT_SHOW_SECONDS = 0.6  # an event stays on screen this long (one frame is too short to see)
 # One colour per track id (BGR), so an id switch is visible at a glance.
 ID_PALETTE = (
     (255, 128, 0),
@@ -112,6 +115,45 @@ def _draw_players(frame: np.ndarray, analysis_frame) -> None:
                 )
 
 
+def recent_events(
+    analysis: TennisAnalysis, frame_id: int, show_frames: int
+) -> list[tuple[int, str, str, tuple[int, int] | None]]:
+    """Events of the last ``show_frames`` frames: ``(frame, type, label, ball pixel)``."""
+    events = []
+    for i in range(max(0, frame_id - show_frames + 1), frame_id + 1):
+        source = analysis.frames[i]
+        event = source.event
+        if event is None:
+            continue
+        label = event.type.upper() + (f" P{event.player_id}" if event.player_id else "")
+        ball = source.ball
+        pixel = (
+            (int(round(ball.position[0])), int(round(ball.position[1])))
+            if ball is not None and len(ball.position) >= 2
+            else None
+        )
+        events.append((i, event.type, label, pixel))
+    return events
+
+
+def _draw_events(
+    frame: np.ndarray, analysis: TennisAnalysis, frame_id: int, show_frames: int
+) -> None:
+    """Each recent event: a ring where the ball was, and its name in the top-left corner."""
+    events = recent_events(analysis, frame_id, show_frames)
+    for _, event_type, _label, pixel in events:
+        color = EVENT_COLORS.get(event_type, BALL_COLOR)
+        if pixel is not None:
+            cv2.circle(frame, pixel, 14, color, 3, cv2.LINE_AA)
+    if events:
+        _, event_type, label, _ = events[-1]
+        color = EVENT_COLORS.get(event_type, BALL_COLOR)
+        font, scale, thickness = cv2.FONT_HERSHEY_SIMPLEX, 1.0, 2
+        (w, h), baseline = cv2.getTextSize(label, font, scale, thickness)
+        cv2.rectangle(frame, (10, 10), (10 + w + 16, 10 + h + baseline + 12), (0, 0, 0), -1)
+        cv2.putText(frame, label, (18, 16 + h), font, scale, color, thickness, cv2.LINE_AA)
+
+
 def _draw_court(frame: np.ndarray, analysis_frame, analysis: TennisAnalysis) -> None:
     homo = analysis_frame.homography
     if homo is None:
@@ -161,6 +203,7 @@ def render_overlay_video(
     fps = float(video_reader.fps) if video_reader.fps and video_reader.fps > 0 else 25.0
     size = (int(video_reader.width), int(video_reader.height))
     n_frames = min(len(analysis.frames), video_reader.frame_count)
+    show_frames = max(1, round(EVENT_SHOW_SECONDS * fps))
     logger.info(f"Writing overlay video to {out} ({n_frames} frames, H.264)")
 
     writer = imageio_ffmpeg.write_frames(
@@ -184,6 +227,7 @@ def render_overlay_video(
             _draw_ball(canvas, analysis_frame)
             _draw_players(canvas, analysis_frame)
             _draw_court(canvas, analysis_frame, analysis)
+            _draw_events(canvas, analysis, frame_id, show_frames)
             # OpenCV draws in BGR, ffmpeg expects RGB.
             writer.send(np.ascontiguousarray(cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)))
     finally:

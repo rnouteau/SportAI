@@ -1,5 +1,5 @@
-# Ball events (serve / hit / bounce). No event detector yet: the baseline is the
-# starting point (0), the detector will be added to `stats` with the models it needs.
+# Ball events (serve / hit / bounce) found by TennisEventStat from the ball trajectory and
+# the two players: same models and stats as configs/tennis_config.yaml, on CPU.
 analysis: pipeline.objects.tennis.TennisAnalysis
 models:
   - name: pipeline.models.tennis.TennisBallModel
@@ -7,6 +7,33 @@ models:
       device: "cpu"
       threshold: 0.5
       weight: "./models/TENNIS_BALL_MODEL_04_11_2026.pt"
+  - name: pipeline.models.tennis.TennisPlayerModel
+    config:
+      device: "cpu"
+      weight: "./models/yolo11s.pt"
+      conf: 0.1
+      tracker: "bytetrack.yaml"
+    weights:
+      repo_id: rnouteau/sportai-models
+      filename: tennis/player/yolo11s.pt
+  - name: pipeline.models.tennis.TennisCourtModel
+    config:
+      device: "cpu"
+      weight: "./models/TENNIS_COURT_MODEL_18_11_2026.pt"
+      input_size: 640
+      stretch_input: true
+      min_conf: 0.3
+      ransac_px: 5.0
+      smoothing_window: 5
+      smoothing_reset_ratio: 0.02
+    weights:
+      repo_id: rnouteau/sportai-models
+      filename: tennis/court/TENNIS_COURT_MODEL_18_11_2026.pt
+stats:
+  - name: pipeline.stats.tennis.TennisLegsCourtStat
+  - name: pipeline.stats.tennis.TennisPlayerSideStat
+  - name: pipeline.stats.tennis.TennisPlayerSelectorStat
+  - name: pipeline.stats.tennis.TennisEventStat
 dataset:
   local_dir: ./datasets/tennis/event_detection/test_regression
   repo_id: rnouteau/sportai-test-data

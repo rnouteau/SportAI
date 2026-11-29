@@ -4,104 +4,115 @@
     "dataset_revision": "v5",
     "TennisBallModel.weights": "TENNIS_BALL_MODEL_04_11_2026.pt",
     "TennisBallModel.threshold": 0.5,
+    "TennisPlayerModel.weights": "yolo11s.pt",
+    "TennisPlayerModel.conf": 0.1,
+    "TennisPlayerModel.tracker": "bytetrack.yaml",
+    "TennisCourtModel.weights": "TENNIS_COURT_MODEL_18_11_2026.pt",
+    "TennisCourtModel.input_size": 640,
+    "TennisCourtModel.min_conf": 0.3,
+    "TennisCourtModel.ransac_px": 5.0,
+    "TennisCourtModel.smoothing_reset_ratio": 0.02,
+    "TennisCourtModel.smoothing_window": 5,
+    "TennisCourtModel.stretch_input": true,
+    "stats": "TennisLegsCourtStat, TennisPlayerSideStat, TennisPlayerSelectorStat, TennisEventStat",
     "evaluation.tolerance_s": 0.1
   },
   "videos": {
     "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_18275_18478.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1-Score": 1.0,
+      "Serve F1": 1.0,
+      "Hit F1": 1.0,
+      "Bounce F1": 1.0
     },
     "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_2094_2720.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
+      "Precision": 1.0,
+      "Recall": 0.8947,
+      "F1-Score": 0.9444,
+      "Serve F1": 1.0,
+      "Hit F1": 0.9412,
+      "Bounce F1": 0.9412
     },
     "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_5255_5620.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 1.0,
-      "Bounce F1": 0.0
-    },
-    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_7173_7472.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
-    },
-    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_801_966.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
-    },
-    "Alexander Zverev vs_cut_3_776.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
-    },
-    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_1744_1928.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
-    },
-    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_3354_3847.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
-    },
-    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_4927_5478.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
+      "Precision": 0.2,
+      "Recall": 0.5,
+      "F1-Score": 0.2857,
       "Serve F1": 1.0,
       "Hit F1": 0.0,
       "Bounce F1": 0.0
     },
-    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_7478_7899.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_7173_7472.mp4": {
+      "Precision": 1.0,
+      "Recall": 0.6667,
+      "F1-Score": 0.8,
+      "Serve F1": 1.0,
       "Hit F1": 0.0,
-      "Bounce F1": 0.0
+      "Bounce F1": 1.0
+    },
+    "A BLOCKBUSTER Final ｜ Jannik Sinner vs Alexander Zverev Full Match Replay ｜ Wimbledon 2026 [3x3eEWCZmWQ]_cut_801_966.mp4": {
+      "Precision": 0.75,
+      "Recall": 0.75,
+      "F1-Score": 0.75,
+      "Serve F1": 1.0,
+      "Hit F1": 1.0,
+      "Bounce F1": 0.5
+    },
+    "Alexander Zverev vs_cut_3_776.mp4": {
+      "Precision": 0.7143,
+      "Recall": 1.0,
+      "F1-Score": 0.8333,
+      "Serve F1": 1.0,
+      "Hit F1": 0.8889,
+      "Bounce F1": 0.7692
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_1744_1928.mp4": {
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1-Score": 1.0,
+      "Serve F1": 1.0,
+      "Hit F1": 1.0,
+      "Bounce F1": 1.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_3354_3847.mp4": {
+      "Precision": 1.0,
+      "Recall": 0.9286,
+      "F1-Score": 0.963,
+      "Serve F1": 1.0,
+      "Hit F1": 0.9091,
+      "Bounce F1": 1.0
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_4927_5478.mp4": {
+      "Precision": 0.8571,
+      "Recall": 0.8,
+      "F1-Score": 0.8276,
+      "Serve F1": 0.0,
+      "Hit F1": 0.8571,
+      "Bounce F1": 0.8571
+    },
+    "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_7478_7899.mp4": {
+      "Precision": 0.9,
+      "Recall": 0.9,
+      "F1-Score": 0.9,
+      "Serve F1": 1.0,
+      "Hit F1": 0.75,
+      "Bounce F1": 1.0
     },
     "Fonseca vs Djokovic ｜ Full match ｜ Roland-Garros Round 3 2026 [n2zjuuvgkGY]_cut_9376_9914.mp4": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
+      "Precision": 0.7143,
+      "Recall": 0.3571,
+      "F1-Score": 0.4762,
       "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
+      "Hit F1": 0.2857,
+      "Bounce F1": 0.6667
     },
     "TOTAL": {
-      "Precision": 0.0,
-      "Recall": 0.0,
-      "F1-Score": 0.0,
-      "Serve F1": 0.0,
-      "Hit F1": 0.0,
-      "Bounce F1": 0.0
+      "Precision": 0.8495,
+      "Recall": 0.8061,
+      "F1-Score": 0.8272,
+      "Serve F1": 0.8571,
+      "Hit F1": 0.8108,
+      "Bounce F1": 0.8333
     }
   }
 }

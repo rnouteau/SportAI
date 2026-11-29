@@ -66,7 +66,7 @@ SportAI/
 │   │       └── tennis_court_model.py   # YOLO11 pose court (14 kpts → homography)
 │   ├── objects/                      # Dataclasses of the analysis (from_dict / to_dict)
 │   │   ├── analysis.py               # Analysis[FrameT] base (load_json / save_json)
-│   │   ├── frame.py / ball.py / player_at_frame.py / homography.py
+│   │   ├── frame.py / ball.py / player_at_frame.py / homography.py / event.py
 │   │   ├── player.py / final_stats.py  # Whole-video results (final_stats.players)
 │   │   ├── court_schema.py           # CourtSchema ABC (H + image_to_court + distance)
 │   │   ├── keypoint_smoother.py      # Rolling median of court keypoints
@@ -78,6 +78,7 @@ SportAI/
 │   │       ├── tennis_player_at_frame.py  # + side ("near" / "far")
 │   │       ├── tennis_player.py / tennis_final_stats.py
 │   │       ├── tennis_homography.py
+│   │       ├── tennis_event.py         # TennisEvent: type, player_id (hitter), court (bounce)
 │   │       └── tennis_court_schema.py  # TennisCourtSchema(CourtSchema): ITF + H
 │   └── stats/
 │       ├── stat.py                   # Abstract Stat[AnalysisT] base
@@ -85,7 +86,9 @@ SportAI/
 │           ├── tennis_legs_court_stat.py  # player.court via H + analysis.court_schema
 │           ├── tennis_player_side_stat.py      # player.side ("near" / "far") on every frame
 │           ├── tennis_player_selector_stat.py  # keep the 2 players, player_id + final_stats
-│           └── tennis_player_movement_stat.py  # distance_m / mean & max speed (km/h)
+│           ├── tennis_player_movement_stat.py  # distance_m / mean & max speed (km/h)
+│           ├── ball_trajectory.py               # clean the ball track, find its breaks (pure)
+│           └── tennis_event_stat.py             # serve / hit / bounce on frame.event
 │   └── render/                       # Outputs drawn from the analysis
 │       ├── tennis_overlay.py         # overlay.mp4 (H.264): ball, players, court
 │       └── tennis_heatmap.py         # heatmaps/heatmap_player_<id>.png
@@ -147,7 +150,8 @@ SportAI/
 │   ├── read_yaml.py
 │   └── video_downloader.py           # yt-dlp helper
 ├── scripts/
-│   └── render_wiki_home.py           # report.json + nrt-history → Wiki Home.md (F1 charts only)
+│   ├── render_wiki_home.py           # report.json + nrt-history → Wiki Home.md (F1 charts only)
+│   └── plot_ball_events.py           # ball x / y over time + detected / annotated events (debug)
 ├── .github/
 │   ├── actions/publish-wiki/         # Composite action: render + push wiki
 │   └── workflows/
@@ -362,7 +366,7 @@ data = run_pipeline(
         "confidences": [0.95, "..."],
         "matrix": [[ "... 3x3 image→metres ..." ]]
       },
-      "event": "bounce"
+      "event": { "type": "bounce", "court": { "x": 2.1, "y": -9.8 } }
     }
   ],
   "final_stats": {
@@ -374,7 +378,7 @@ data = run_pipeline(
 }
 ```
 
-Format rules: `ball` and `homography` are always present (`null` when missing). `event` (`"serve"`, `"hit"` or `"bounce"`, on the frame of the contact, see `TENNIS_EVENTS` in `tennis_frame.py`) is only written on the frames that have one. Inside a player, ball or homography, a field whose value is `None` is **left out** of the JSON (no `"track_id": null`): the tracking evaluator relies on `player.get("player_id", player.get("track_id"))`. Old files that still use `"position"` for a player box are read as `bbox`.
+Format rules: `ball` and `homography` are always present (`null` when missing). `event` is only written on the frames that have one: `{"type": "hit", "player_id": 2}` or `{"type": "bounce", "court": {"x": 2.1, "y": -9.8}}` (`TennisEvent`, written by `TennisEventStat`; types in `TENNIS_EVENTS`, `None` fields left out). Inside a player, ball or homography, a field whose value is `None` is **left out** of the JSON (no `"track_id": null`): the tracking evaluator relies on `player.get("player_id", player.get("track_id"))`. Old files that still use `"position"` for a player box are read as `bbox`.
 
 `homography` is written by `TennisCourtModel`: 14 court keypoints + confidences, plus an OpenCV `matrix` (3×3) mapping **image pixels → court metres** (origin = net centre) when ≥4 confident points allow `findHomography`.
 
@@ -499,6 +503,16 @@ for frame in analysis.frames:
 
 **`TennisPlayerMovementStat`** (after the selector) writes `distance_m`, `mean_speed_kmh` and `max_speed_kmh` of each final player. Raw court positions jitter by 3-5 cm per frame (the box moves even when the player stands still): summing frame-to-frame steps doubles the distance and gives impossible top speeds (80+ km/h). So the track is cut where the player is missing for more than `max_gap_seconds`, smoothed with a centred moving average over `smoothing_seconds`, and the speed is the displacement over `speed_window_seconds` (all 0.5 s by default). Mean speed = distance / time tracked.
 
+**`TennisEventStat`** (last) writes the ball events on `frame.event`: a `TennisEvent` with `type` (`serve`, `hit`, `bounce`), `player_id` for a serve / hit (the hitter, final id) and `court` for a bounce (where the ball touched the ground, metres). A hit and a bounce both **break the ball trajectory**, so:
+
+1. **Clean** the ball track in pixels (`ball_trajectory.py`): isolated jumps removed, gaps up to 0.1 s interpolated. `frame.ball` itself is not modified (the ball suite evaluates it). The trajectory is read in the image: the homography is only right on the ground, so the ball is projected on the court only at a bounce.
+2. **Candidates**: the frames where the ball velocity changes the most (velocity over 0.1 s before vs after), one per break.
+3. **Hit or bounce**: the side is the player whose feet are closest to the ball height. A hit sends the ball **towards the opponent**: the speed towards the other side just after the break, in player heights per second (the player box gives the perspective scale), above `hit_speed_near` / `hit_speed_far`, with the ball within `reach` of that player. A ball that goes **back the other way left / right** is also a hit (a bounce never does that, e.g. a lob that keeps rising in the image).
+4. **Serve**: a rally (events less than `serve_quiet_seconds` apart) starts with a serve. Its first break with the ball tossed above a player and sent away from him is the serve; the breaks before it are dropped (players bouncing the ball before serving). Both players are checked: with the perspective, the near player's toss is closer to the far player's feet.
+5. **Physics clean-up**: a bounce less than `min_flight_seconds` (0.45 s) after a hit or a bounce, or `min_serve_flight_seconds` (0.25 s) after a serve, cannot be real: of the two breaks, only the stronger is kept.
+
+On the 11 annotated clips (98 events): F1 ≈ 0.83 (serve 0.86, hit 0.81, bounce 0.83), timing error ≈ 6 ms. The rules are kept few and general on purpose: each one was kept only if it helped on all the clips together (no per-video tuning). All thresholds are in seconds and relative sizes (frame or player heights), so 50 / 60 fps and other resolutions behave the same; they are the fields of `EventConfig`, all settable from the YAML `config`. Debug a clip with `scripts/plot_ball_events.py` (trajectory + detected / annotated events) or the overlay video, which shows each event for 0.6 s.
+
 List stats under `stats:` like models (FQCN + optional `config`):
 
 ```yaml
@@ -536,6 +550,7 @@ stats:                                   # run in this order
   - name: pipeline.stats.tennis.TennisPlayerSideStat      # player.side
   - name: pipeline.stats.tennis.TennisPlayerSelectorStat  # player_id + final players
   - name: pipeline.stats.tennis.TennisPlayerMovementStat  # distance / speed
+  - name: pipeline.stats.tennis.TennisEventStat           # serve / hit / bounce
 outputs:
   dir: ./outputs/tennis   # each run writes into <dir>/<analysis id>/
   video: true             # overlay.mp4 (H.264); false / absent → no video
@@ -549,7 +564,7 @@ outputs:
 | `models[].config` | Passed to `Model.__init__` |
 | `stats[].name` | Optional FQCN stats (same load pattern as models; run before release) |
 | `outputs.dir` | Root folder of the analyses (default `outputs/<sport>`; `--output_dir` overrides it). A run writes into `<dir>/<analysis id>/`, the id being the video name cleaned for folders and URLs (`analysis_id` in `pipeline/run.py`) |
-| `outputs.video` | `true` → `overlay.mp4`: annotated video (ball, players/bbox+feet, court), H.264 |
+| `outputs.video` | `true` → `overlay.mp4`: annotated video (ball, players/bbox+feet, court, events), H.264 |
 | `outputs.heatmaps` | `true` → `heatmaps/heatmap_player_<id>.png`: court positions of each final player (`pipeline/render/tennis_heatmap.py`) |
 
 ### NRT configs — `tests/configs/nrt/tennis/`
@@ -1033,7 +1048,7 @@ Annotation: the `event` column of the ball annotator CSV (`serve` / `hit` / `bou
 - `Precision` / `Recall` / `F1-Score` over all types; `Serve F1`, `Hit F1`, `Bounce F1` per type. A clip with nothing to find and nothing predicted for a type (no serve in a clip that starts mid-rally) scores `1.0` for that type.
 - `Timing error (ms)`: mean |predicted − annotated| of the TP (report only, not in the baseline).
 - The event clips (`datasets/tennis/event_detection/test_regression/`) only have the ball clicked on the event frames: keep them **out of** the ball suite folder, which reads every CSV row as reviewed.
-- No event detector yet: the suite runs the ball model only and its baseline is `0` (except the types with nothing to find). Adding the detector (a stat writing `frame.event`) changes the context, so the baseline is regenerated then.
+- The suite runs the ball, player and court models, the player stats and `TennisEventStat`, as the production config. Its first baseline (no detector) was `0`; tune the detector against this suite, and keep a few annotated clips aside to check that the thresholds were not fitted to the suite alone.
 
 ### Baseline files
 

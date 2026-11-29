@@ -37,7 +37,7 @@ def test_unknown_annotated_event_is_an_error() -> None:
 
 
 def test_predicted_events_from_the_pipeline_frames() -> None:
-    frames = [{"id": 0}, {"id": 1, "event": "hit"}, {"id": 2, "event": None}]
+    frames = [{"id": 0}, {"id": 1, "event": {"type": "hit", "player_id": 2}}, {"id": 2}]
     assert predicted_events(frames) == [(1, "hit")]
 
 
