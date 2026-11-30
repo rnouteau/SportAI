@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { Route, Routes } from "react-router";
 import { describe, expect, it } from "vitest";
 import { ANALYSIS, mockFetch, renderWithProviders } from "../test/render";
@@ -29,6 +29,26 @@ describe("AnalysisPage", () => {
     );
     expect(screen.getByRole("heading", { name: "player A" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "player B" })).toBeInTheDocument();
+  });
+
+  it("shows the events: timeline that moves the video, rallies and bounce map", async () => {
+    mockFetch(ANALYSIS);
+    const { container } = renderAt("/analyses/fonseca");
+
+    const hit = await screen.findByRole("button", { name: "Hit P2 at 0.8 s" });
+    fireEvent.click(hit);
+    expect(container.querySelector("video")?.currentTime).toBeCloseTo(0.76);
+    expect(screen.getByText("2.0 shots")).toBeInTheDocument(); // mean rally length
+    expect(screen.getByRole("img", { name: "Court with 2 bounces" })).toBeInTheDocument();
+  });
+
+  it("hides the event sections when no event was detected", async () => {
+    mockFetch({ ...ANALYSIS, events: [], rallies: [] });
+    renderAt("/analyses/fonseca");
+
+    expect(await screen.findByRole("heading", { name: "Players" })).toBeInTheDocument();
+    expect(screen.queryByText("Rallies and bounces")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows a message instead of the video when there is none", async () => {

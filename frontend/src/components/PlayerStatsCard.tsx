@@ -1,5 +1,5 @@
 import type { PlayerSummary } from "../api/client";
-import { formatValue } from "../utils/format";
+import { formatCount, formatValue } from "../utils/format";
 import StatItem from "./StatItem";
 
 type PlayerStatsCardProps = {
@@ -28,6 +28,8 @@ export default function PlayerStatsCard({ player }: PlayerStatsCardProps) {
           value={formatValue(player.max_speed_kmh, "km/h")}
           size="lg"
         />
+        <StatItem label="Serves" value={formatCount(player.serves)} size="lg" />
+        <StatItem label="Hits" value={formatCount(player.hits)} size="lg" />
       </dl>
       {player.heatmap_url ? (
         <figure className="mt-6">

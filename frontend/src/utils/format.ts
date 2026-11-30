@@ -9,6 +9,11 @@ export function formatValue(
   return `${value.toFixed(digits)} ${unit}`;
 }
 
+/** A count, or a dash when it is missing (stat not computed). */
+export function formatCount(value: number | null | undefined): string {
+  return value === null || value === undefined ? "-" : String(value);
+}
+
 /** "9.9 s" under a minute, then "4:05" or "1:02:09" (rounded to the second). */
 export function formatDuration(seconds: number): string {
   const tenths = Math.round(seconds * 10) / 10;

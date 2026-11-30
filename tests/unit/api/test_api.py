@@ -10,6 +10,10 @@ from fastapi.testclient import TestClient
 
 from api.analyses import file_name, is_valid_id, list_analyses, load_summary
 from api.main import create_app
+from pipeline.objects.position import CourtPosition
+from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
+from pipeline.objects.tennis.tennis_event import TennisEvent
+from pipeline.objects.tennis.tennis_rally import TennisRally
 
 SAMPLE = Path(__file__).resolve().parents[2] / "fixtures" / "tennis_analysis_sample.json"
 
@@ -62,6 +66,49 @@ def test_summary(client: TestClient) -> None:
     assert summary["players"][0]["heatmap_url"] == "/files/demo/heatmaps/heatmap_player_1.png"
     assert summary["players"][1]["heatmap_url"] is None  # not rendered
     assert "frames" not in summary  # the summary never carries the frames
+
+
+def test_events_rallies_and_shots(outputs: Path) -> None:
+    analysis = TennisAnalysis.load_json(SAMPLE)
+    fps = analysis.video["fps"]
+    analysis.frames[2].event = TennisEvent(type="hit", player_id=1)
+    analysis.frames[4].event = TennisEvent(type="bounce", court=CourtPosition(x=1.5, y=-8.0))
+    analysis.final_stats.players[0].serves = 0
+    analysis.final_stats.players[0].hits = 1
+    analysis.final_stats.rallies = [TennisRally(start_frame=2, end_frame=4, shots=1)]
+    (outputs / "events").mkdir()
+    analysis.save_json(outputs / "events" / "stats.json")
+
+    summary = TestClient(create_app(outputs)).get("/api/analyses/events").json()
+
+    assert summary["events"] == [
+        {
+            "frame": 2,
+            "time_s": pytest.approx(2 / fps),
+            "type": "hit",
+            "player_id": 1,
+            "court_x": None,
+            "court_y": None,
+        },
+        {
+            "frame": 4,
+            "time_s": pytest.approx(4 / fps),
+            "type": "bounce",
+            "player_id": None,
+            "court_x": 1.5,
+            "court_y": -8.0,
+        },
+    ]
+    assert summary["rallies"] == [
+        {"start_s": pytest.approx(2 / fps), "end_s": pytest.approx(4 / fps), "shots": 1}
+    ]
+    assert (summary["players"][0]["serves"], summary["players"][0]["hits"]) == (0, 1)
+    assert summary["players"][1]["serves"] is None  # events not detected for him
+
+
+def test_no_event_detection_gives_empty_lists(client: TestClient) -> None:
+    summary = client.get("/api/analyses/demo").json()
+    assert summary["events"] == [] and summary["rallies"] == []
 
 
 def test_missing_files_give_null_urls(client: TestClient) -> None:

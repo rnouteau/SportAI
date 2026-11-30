@@ -2,6 +2,8 @@ import type { components } from "./types";
 
 export type AnalysisSummary = components["schemas"]["AnalysisSummary"];
 export type PlayerSummary = components["schemas"]["PlayerSummary"];
+export type EventSummary = components["schemas"]["EventSummary"];
+export type RallySummary = components["schemas"]["RallySummary"];
 
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url);

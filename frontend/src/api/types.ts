@@ -58,6 +58,28 @@ export interface components {
             overlay_url?: string | null;
             /** Players */
             players: components["schemas"]["PlayerSummary"][];
+            /** Events */
+            events: components["schemas"]["EventSummary"][];
+            /** Rallies */
+            rallies: components["schemas"]["RallySummary"][];
+        };
+        /** EventSummary */
+        EventSummary: {
+            /** Frame */
+            frame: number;
+            /** Time S */
+            time_s: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "serve" | "hit" | "bounce";
+            /** Player Id */
+            player_id?: number | null;
+            /** Court X */
+            court_x?: number | null;
+            /** Court Y */
+            court_y?: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -76,8 +98,21 @@ export interface components {
             mean_speed_kmh?: number | null;
             /** Max Speed Kmh */
             max_speed_kmh?: number | null;
+            /** Serves */
+            serves?: number | null;
+            /** Hits */
+            hits?: number | null;
             /** Heatmap Url */
             heatmap_url?: string | null;
+        };
+        /** RallySummary */
+        RallySummary: {
+            /** Start S */
+            start_s: number;
+            /** End S */
+            end_s: number;
+            /** Shots */
+            shots: number;
         };
         /** ValidationError */
         ValidationError: {

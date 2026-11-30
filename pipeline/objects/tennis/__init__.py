@@ -6,6 +6,7 @@ from .tennis_frame import TennisFrame
 from .tennis_homography import TennisHomography
 from .tennis_player import TennisPlayer
 from .tennis_player_at_frame import TennisPlayerAtFrame
+from .tennis_rally import TennisRally
 
 __all__ = [
     "TennisAnalysis",
@@ -16,4 +17,5 @@ __all__ = [
     "TennisHomography",
     "TennisPlayer",
     "TennisPlayerAtFrame",
+    "TennisRally",
 ]

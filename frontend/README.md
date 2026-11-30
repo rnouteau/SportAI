@@ -1,7 +1,8 @@
 # SportAI frontend
 
 Web interface for browsing SportAI analyses: the list of analysed videos, then
-for each one the overlay video, the player stats and the heatmaps.
+for each one the overlay video with its event timeline, the rallies, the bounce
+map, the player stats and the heatmaps.
 
 Built with React 19, TypeScript, Vite, React Router, TanStack Query and
 Tailwind CSS. It only reads data: everything comes from the FastAPI server in
@@ -41,8 +42,11 @@ src/
 │   ├── client.ts       # fetch functions used by the pages (fetchAnalyses, fetchAnalysis)
 │   └── types.ts        # Generated from the API's OpenAPI schema, do not edit
 ├── pages/              # One component per route; they load the data with useQuery
-├── components/         # Display pieces receiving their data as props (cards, video, layout)
-├── utils/format.ts     # Number / duration / file name formatting
+├── components/         # Display pieces receiving their data as props (cards, video, layout,
+│                       #   EventTimeline: events along the clip, click to seek the video;
+│                       #   BounceMap: SVG court with the bounces)
+├── utils/format.ts     # Number / count / duration / file name formatting
+├── utils/court.ts      # Tennis court dimensions (metres) and in / out
 └── test/               # Vitest setup + helpers (providers, fake fetch, sample analysis)
 ```
 

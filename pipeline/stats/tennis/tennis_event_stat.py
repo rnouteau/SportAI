@@ -22,6 +22,8 @@ A hit and a bounce both break the trajectory of the ball. So:
    bounce (``min_serve_flight_seconds`` after a serve) cannot be real: of the two breaks,
    only the stronger is kept.
 6. **Enrich**: ``player_id`` of the hitter; court position (metres) of the bounces.
+7. **Summary** (``final_stats``): ``serves`` and ``hits`` of each player, and the rallies
+   (``TennisRally``: first and last frame, number of shots).
 
 Output: ``frame.event`` (``TennisEvent``) on the frame of each event. Needs the ball, the
 players with ``player_id`` and ``side`` (``TennisPlayerSideStat``,
@@ -39,6 +41,7 @@ from pipeline.objects.position import CourtPosition
 from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
 from pipeline.objects.tennis.tennis_event import BOUNCE, HIT, SERVE, TennisEvent
 from pipeline.objects.tennis.tennis_player_at_frame import FAR, NEAR
+from pipeline.objects.tennis.tennis_rally import TennisRally
 from pipeline.stats.stat import Stat
 from pipeline.stats.tennis.ball_trajectory import (
     fill_short_gaps,
@@ -122,6 +125,18 @@ def player_boxes(analysis: TennisAnalysis, fill_frames: int) -> dict[str, list[B
             filled.append(per_frame[j] if abs(j - i) <= fill_frames else None)
         boxes[side] = filled
     return boxes
+
+
+def rally_groups(frames: list[int], quiet: int) -> list[list[int]]:
+    """Indices of the sorted ``frames`` grouped into rallies: a gap of more than ``quiet``
+    frames starts a new rally."""
+    groups: list[list[int]] = []
+    for i, frame in enumerate(frames):
+        if groups and frame - frames[groups[-1][-1]] <= quiet:
+            groups[-1].append(i)
+        else:
+            groups.append([i])
+    return groups
 
 
 def court_side(y: float, near: Box | None, far: Box | None) -> str | None:
@@ -256,14 +271,9 @@ class TennisEventStat(Stat[TennisAnalysis]):
         such a break is kept as it is (clip cut in the middle of a rally, serve not seen).
         """
         quiet = round(self.event_config.serve_quiet_seconds * fps)
-        rallies: list[list[tuple[Candidate, str, Box | None]]] = []
-        for event in events:
-            if rallies and event[0].frame - rallies[-1][-1][0].frame <= quiet:
-                rallies[-1].append(event)
-            else:
-                rallies.append([event])
+        groups = rally_groups([candidate.frame for candidate, _, _ in events], quiet)
         kept = []
-        for rally in rallies:
+        for rally in ([events[i] for i in group] for group in groups):
             first = next((i for i, (c, _, _) in enumerate(rally) if c.frame in servers), None)
             if first is None:
                 kept += rally
@@ -327,8 +337,24 @@ class TennisEventStat(Stat[TennisAnalysis]):
                 event.court = self.bounce_court(analysis, candidate.frame, (float(x), float(y)))
             analysis.frames[candidate.frame].event = event
 
-        counts = {kind: 0 for kind in (SERVE, HIT, BOUNCE)}
-        for frame in analysis.frames:
-            if frame.event is not None:
-                counts[frame.event.type] += 1
-        logger.info(f"Events: {counts}")
+        self.summarize(analysis, fps)
+
+    def summarize(self, analysis: TennisAnalysis, fps: float) -> None:
+        """Shots of each player and the rallies, in ``final_stats``."""
+        events = [(f.id, f.event) for f in analysis.frames if f.event is not None]
+        for player in analysis.final_stats.players:
+            player.serves = sum(e.type == SERVE and e.player_id == player.id for _, e in events)
+            player.hits = sum(e.type == HIT and e.player_id == player.id for _, e in events)
+
+        quiet = round(self.event_config.serve_quiet_seconds * fps)
+        rallies = [
+            TennisRally(
+                start_frame=events[group[0]][0],
+                end_frame=events[group[-1]][0],
+                shots=sum(events[i][1].type in (SERVE, HIT) for i in group),
+            )
+            for group in rally_groups([frame for frame, _ in events], quiet)
+        ]
+        analysis.final_stats.rallies = [r for r in rallies if r.shots > 0]  # not bounces alone
+        counts = {kind: sum(e.type == kind for _, e in events) for kind in (SERVE, HIT, BOUNCE)}
+        logger.info(f"Events: {counts}, {len(analysis.final_stats.rallies)} rallies")

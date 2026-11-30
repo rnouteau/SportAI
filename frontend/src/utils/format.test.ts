@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatValue, videoTitle } from "./format";
+import { formatCount, formatDuration, formatValue, videoTitle } from "./format";
 
 describe("formatValue", () => {
   it("rounds to one decimal and adds the unit", () => {
@@ -17,6 +17,15 @@ describe("formatValue", () => {
 
   it("keeps zero (a player who did not move)", () => {
     expect(formatValue(0, "m")).toBe("0.0 m");
+  });
+});
+
+describe("formatCount", () => {
+  it("shows the count, zero included, or a dash when missing", () => {
+    expect(formatCount(7)).toBe("7");
+    expect(formatCount(0)).toBe("0");
+    expect(formatCount(null)).toBe("-");
+    expect(formatCount(undefined)).toBe("-");
   });
 });
 

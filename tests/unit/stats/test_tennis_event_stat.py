@@ -11,8 +11,10 @@ from pipeline.objects.tennis.tennis_ball import TennisBall
 from pipeline.objects.tennis.tennis_event import TennisEvent
 from pipeline.objects.tennis.tennis_frame import TennisFrame
 from pipeline.objects.tennis.tennis_homography import TennisHomography
+from pipeline.objects.tennis.tennis_player import TennisPlayer
 from pipeline.objects.tennis.tennis_player_at_frame import TennisPlayerAtFrame
-from pipeline.stats.tennis.tennis_event_stat import EventConfig, TennisEventStat
+from pipeline.objects.tennis.tennis_rally import TennisRally
+from pipeline.stats.tennis.tennis_event_stat import EventConfig, TennisEventStat, rally_groups
 from tests.fakes import IDENTITY
 
 FPS = 50.0
@@ -89,6 +91,21 @@ def test_events_survive_the_json() -> None:
     TennisEventStat().run(None, analysis)  # type: ignore[arg-type]
     reloaded = TennisAnalysis.from_dict(analysis.to_dict())
     assert events_of(reloaded) == EXPECTED
+
+
+def test_shots_and_rallies_in_final_stats() -> None:
+    analysis = make_rally()
+    analysis.final_stats.players = [TennisPlayer(id=1), TennisPlayer(id=2)]
+    TennisEventStat().run(None, analysis)  # type: ignore[arg-type]
+    final_stats = analysis.final_stats
+
+    assert [(p.id, p.serves, p.hits) for p in final_stats.players] == [(1, 1, 1), (2, 0, 1)]
+    assert final_stats.rallies == [TennisRally(start_frame=20, end_frame=115, shots=3)]
+
+
+def test_rallies_are_split_by_a_quiet_time() -> None:
+    assert rally_groups([10, 40, 200, 230, 500], quiet=100) == [[0, 1], [2, 3], [4]]
+    assert rally_groups([], quiet=100) == []
 
 
 def test_previous_events_are_replaced() -> None:

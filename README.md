@@ -371,9 +371,10 @@ data = run_pipeline(
   ],
   "final_stats": {
     "players": [
-      { "id": 1, "name": "player A", "track_ids": [2, 55], "distance_m": 11.1, "mean_speed_kmh": 4.0, "max_speed_kmh": 7.6 },
-      { "id": 2, "name": "player B", "track_ids": [5] }
-    ]
+      { "id": 1, "name": "player A", "track_ids": [2, 55], "distance_m": 11.1, "mean_speed_kmh": 4.0, "max_speed_kmh": 7.6, "serves": 1, "hits": 3 },
+      { "id": 2, "name": "player B", "track_ids": [5], "serves": 0, "hits": 2 }
+    ],
+    "rallies": [{ "start_frame": 5, "end_frame": 471, "shots": 6 }]
   }
 }
 ```
@@ -503,7 +504,7 @@ for frame in analysis.frames:
 
 **`TennisPlayerMovementStat`** (after the selector) writes `distance_m`, `mean_speed_kmh` and `max_speed_kmh` of each final player. Raw court positions jitter by 3-5 cm per frame (the box moves even when the player stands still): summing frame-to-frame steps doubles the distance and gives impossible top speeds (80+ km/h). So the track is cut where the player is missing for more than `max_gap_seconds`, smoothed with a centred moving average over `smoothing_seconds`, and the speed is the displacement over `speed_window_seconds` (all 0.5 s by default). Mean speed = distance / time tracked.
 
-**`TennisEventStat`** (last) writes the ball events on `frame.event`: a `TennisEvent` with `type` (`serve`, `hit`, `bounce`), `player_id` for a serve / hit (the hitter, final id) and `court` for a bounce (where the ball touched the ground, metres). A hit and a bounce both **break the ball trajectory**, so:
+**`TennisEventStat`** (last) writes the ball events on `frame.event`: a `TennisEvent` with `type` (`serve`, `hit`, `bounce`), `player_id` for a serve / hit (the hitter, final id) and `court` for a bounce (where the ball touched the ground, metres). It also sums them up in `final_stats`: `serves` and `hits` of each player, and `rallies` (`TennisRally`: first and last frame, shots = serves + hits; events less than `serve_quiet_seconds` apart belong to the same rally, a group of bounces alone is not a rally). A hit and a bounce both **break the ball trajectory**, so:
 
 1. **Clean** the ball track in pixels (`ball_trajectory.py`): isolated jumps removed, gaps up to 0.1 s interpolated. `frame.ball` itself is not modified (the ball suite evaluates it). The trajectory is read in the image: the homography is only right on the ground, so the ball is projected on the court only at a bounce.
 2. **Candidates**: the frames where the ball velocity changes the most (velocity over 0.1 s before vs after), one per break.
@@ -718,11 +719,11 @@ npm run dev                            # http://localhost:5173
 | `GET /api/analyses/{id}` | Summary of one analysis, `404` if unknown or invalid id |
 | `GET /files/{id}/...` | The files of an analysis (`overlay.mp4`, `heatmaps/*.png`), with HTTP range requests so the video can be seeked |
 
-A summary holds the video name, fps, frame count, duration, `overlay_url` and, per final player, the distance, mean / max speed and `heatmap_url` (a URL is `null` when the file does not exist). Ids are checked (`[A-Za-z0-9_-]+`) so a request can never read outside the outputs folder. CORS allows the Vite dev server (`http://localhost:5173`).
+A summary holds the video name, fps, frame count, duration, `overlay_url`, per final player the distance, mean / max speed, `serves`, `hits` and `heatmap_url` (a URL is `null` when the file does not exist), the `events` in time order (`frame`, `time_s`, `type`, `player_id`, `court_x` / `court_y` for a bounce) and the `rallies` (`start_s`, `end_s`, `shots`); both lists are empty when the events were not detected. Ids are checked (`[A-Za-z0-9_-]+`) so a request can never read outside the outputs folder. CORS allows the Vite dev server (`http://localhost:5173`).
 
 **Frontend** (`frontend/`) — React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS:
 
-- `/` lists the analyses as cards; `/analyses/<id>` shows the overlay video, then one card per player (stats + heatmap).
+- `/` lists the analyses as cards; `/analyses/<id>` shows the overlay video with the **event timeline** under it (shots and bounces along the clip, rallies as bands; click an event to move the video to it), the rally stats and the **bounce map** (court seen from above, in / out), then one card per player (movement, serves / hits, heatmap).
 - In development, Vite forwards `/api` and `/files` to the API (`frontend/vite.config.ts`), so the browser only talks to Vite.
 - `frontend/src/api/types.ts` is generated from the API's OpenAPI schema: run `npm run gen:types` (API running) after changing `api/schemas.py`.
 - Tests: `npm test` (Vitest + Testing Library, fake API, no server needed). Details in [`frontend/README.md`](frontend/README.md).

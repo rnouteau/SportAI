@@ -42,6 +42,8 @@ export const ANALYSIS: AnalysisSummary = {
       distance_m: 11.06,
       mean_speed_kmh: 4.05,
       max_speed_kmh: 7.57,
+      serves: 1,
+      hits: 3,
       heatmap_url: "/files/fonseca/heatmaps/heatmap_player_1.png",
     },
     {
@@ -53,4 +55,11 @@ export const ANALYSIS: AnalysisSummary = {
       heatmap_url: "/files/fonseca/heatmaps/heatmap_player_2.png",
     },
   ],
+  events: [
+    { frame: 5, time_s: 0.1, type: "serve", player_id: 1 },
+    { frame: 20, time_s: 0.4, type: "bounce", court_x: -1.1, court_y: 4.7 },
+    { frame: 38, time_s: 0.76, type: "hit", player_id: 2 },
+    { frame: 471, time_s: 9.42, type: "bounce", court_x: 0.5, court_y: 15.8 },
+  ],
+  rallies: [{ start_s: 0.1, end_s: 9.42, shots: 2 }],
 };

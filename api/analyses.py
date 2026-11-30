@@ -13,7 +13,7 @@ from pathlib import Path
 
 from loguru import logger
 
-from api.schemas import AnalysisSummary, PlayerSummary
+from api.schemas import AnalysisSummary, EventSummary, PlayerSummary, RallySummary
 from pipeline.objects.tennis.tennis_analysis import TennisAnalysis
 from pipeline.run import HEATMAPS_DIR, OVERLAY_FILE, STATS_FILE
 
@@ -51,6 +51,10 @@ def load_summary(root: Path, analysis_id: str) -> AnalysisSummary | None:
     video = analysis.video or {}
     fps = float(video.get("fps") or 0.0)
     frame_count = int(video.get("frame_count") or len(analysis.frames))
+
+    def seconds(frame: int) -> float:
+        return frame / fps if fps > 0 else 0.0
+
     players = [
         PlayerSummary(
             id=player.id,
@@ -58,11 +62,29 @@ def load_summary(root: Path, analysis_id: str) -> AnalysisSummary | None:
             distance_m=player.distance_m,
             mean_speed_kmh=player.mean_speed_kmh,
             max_speed_kmh=player.max_speed_kmh,
+            serves=player.serves,
+            hits=player.hits,
             heatmap_url=file_url(
                 root, analysis_id, f"{HEATMAPS_DIR}/heatmap_player_{player.id}.png"
             ),
         )
         for player in analysis.final_stats.players
+    ]
+    events = [
+        EventSummary(
+            frame=frame.id,
+            time_s=seconds(frame.id),
+            type=frame.event.type,  # type: ignore[arg-type]
+            player_id=frame.event.player_id,
+            court_x=frame.event.court.x if frame.event.court else None,
+            court_y=frame.event.court.y if frame.event.court else None,
+        )
+        for frame in analysis.frames
+        if frame.event is not None
+    ]
+    rallies = [
+        RallySummary(start_s=seconds(r.start_frame), end_s=seconds(r.end_frame), shots=r.shots)
+        for r in analysis.final_stats.rallies
     ]
     return AnalysisSummary(
         id=analysis_id,
@@ -72,6 +94,8 @@ def load_summary(root: Path, analysis_id: str) -> AnalysisSummary | None:
         duration_s=frame_count / fps if fps > 0 else 0.0,
         overlay_url=file_url(root, analysis_id, OVERLAY_FILE),
         players=players,
+        events=events,
+        rallies=rallies,
     )
 
 

@@ -19,6 +19,7 @@ from pipeline.objects.tennis.tennis_frame import TennisFrame
 from pipeline.objects.tennis.tennis_homography import TennisHomography
 from pipeline.objects.tennis.tennis_player import TennisPlayer
 from pipeline.objects.tennis.tennis_player_at_frame import TennisPlayerAtFrame
+from pipeline.objects.tennis.tennis_rally import TennisRally
 from tests.fakes import FakeVideoReader
 
 SAMPLE_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "tennis_analysis_sample.json"
@@ -181,6 +182,19 @@ def test_final_stats_players() -> None:
     assert analysis.to_dict()["final_stats"] == {
         "players": [{"id": 1, "name": "player A", "track_ids": [2, 55]}]
     }
+
+
+def test_shots_and_rallies_round_trip_and_are_left_out_when_missing() -> None:
+    analysis = TennisAnalysis(sport="tennis", video={})
+    assert analysis.to_dict()["final_stats"] == {"players": []}  # older runs unchanged
+    analysis.final_stats.players = [TennisPlayer(id=1, serves=2, hits=7)]
+    analysis.final_stats.rallies = [TennisRally(start_frame=5, end_frame=471, shots=7)]
+    data = analysis.to_dict()
+    assert data["final_stats"] == {
+        "players": [{"id": 1, "track_ids": [], "serves": 2, "hits": 7}],
+        "rallies": [{"start_frame": 5, "end_frame": 471, "shots": 7}],
+    }
+    assert TennisAnalysis.from_dict(data).to_dict() == data
 
 
 # --------------------------------------------------------------------------- positions
