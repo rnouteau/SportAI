@@ -1,0 +1,8 @@
+datasets/
+models/
+outputs/
+frontend/node_modules/
+.git/
+**/__pycache__/
+.venv/
+.venv-api/

@@ -18,3 +18,4 @@ mlflow.db-*
 models/
 !pipeline/models/
 downloads
+.venv-api/
