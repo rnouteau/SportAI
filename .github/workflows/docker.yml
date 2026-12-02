@@ -1,0 +1,54 @@
+name: build
+
+on:
+  pull_request:
+    paths:
+      - "frontend/**"
+      - ".github/workflows/docker.yml"
+      - "docker-compose.yaml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "api/**"
+      - "pipeline/**"
+      - "utils/**"
+      - "requirements-api.txt"
+
+  push:
+    branches: [main]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/docker.yml"
+      - "docker-compose.yaml"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "api/**"
+      - "pipeline/**"
+      - "utils/**"
+      - "requirements-api.txt"
+  workflow_dispatch:
+
+jobs:
+  API:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build API Docker image
+        run: docker build -t sportai-api .
+
+      - name: Build Frontend Docker image
+        run: docker build -t sportai-frontend frontend
+
+      - name: Check Docker Compose configuration
+        run: docker compose config
+
+      - name: Run API Docker container
+        run: docker run -d -p 8000:8000 --name api sportai-api
+
+      - name: Test API endpoint
+        run: curl --fail --retry 10 --retry-delay 1 --retry-connrefused http://localhost:8000/api/analyses
+
+      - name: Show API logs
+        if: failure()
+        run: docker logs api
