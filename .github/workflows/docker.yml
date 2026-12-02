@@ -1,4 +1,4 @@
-name: build
+name: Docker
 
 on:
   pull_request:
@@ -28,7 +28,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  API:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
