@@ -6,6 +6,8 @@ SportAI is a sports video analysis pipeline. It runs detection / tracking models
 
 The first implemented sport is **tennis**, with a TrackNet TorchScript **ball** detector, a YOLO **player** detector, and a YOLO11 pose **court** keypoint model (14 ITF points → frame homography). The architecture is designed so that new sports, models and stats can be added without rewriting the orchestrator.
 
+The API and the web app run in **Docker** containers, and a public demo is deployed on **Google Cloud Run**: <DEMO_URL>.
+
 ---
 
 ## Table of contents
@@ -21,14 +23,15 @@ The first implemented sport is **tennis**, with a TrackNet TorchScript **ball** 
 9. [Installation](#9-installation)
 10. [Running the pipeline](#10-running-the-pipeline)
 11. [Web app: API and frontend](#11-web-app-api-and-frontend)
-12. [Tools](#12-tools)
-13. [Training and exporting a model](#13-training-and-exporting-a-model)
-14. [Tests and baselines](#14-tests-and-baselines)
-15. [Lint and pre-commit](#15-lint-and-pre-commit)
-16. [GitHub Actions](#16-github-actions)
-17. [Hugging Face assets](#17-hugging-face-assets)
-18. [How to extend the project](#18-how-to-extend-the-project)
-19. [Troubleshooting](#19-troubleshooting)
+12. [Docker and deployment](#12-docker-and-deployment)
+13. [Tools](#13-tools)
+14. [Training and exporting a model](#14-training-and-exporting-a-model)
+15. [Tests and baselines](#15-tests-and-baselines)
+16. [Lint and pre-commit](#16-lint-and-pre-commit)
+17. [GitHub Actions](#17-github-actions)
+18. [Hugging Face assets](#18-hugging-face-assets)
+19. [How to extend the project](#19-how-to-extend-the-project)
+20. [Troubleshooting](#20-troubleshooting)
 
 ---
 
@@ -100,7 +103,9 @@ SportAI/
 │   ├── src/api/                      # client.ts (fetch) + types.ts (generated from OpenAPI)
 │   ├── src/pages/                    # One component per route (list, detail, 404)
 │   ├── src/components/               # Cards, video player, layout...
-│   └── src/utils/                    # Formatting helpers
+│   ├── src/utils/                    # Formatting helpers
+│   ├── Dockerfile                    # Multi-stage: node (npm run build) → nginx (serves dist/)
+│   └── default.conf.template         # nginx config: SPA fallback + proxy /api, /files → ${API_URL}
 
 
 ├── tests/
@@ -157,10 +162,15 @@ SportAI/
 │   └── workflows/
 │       ├── pr-tests.yml              # CI: unit/lint 3.11–3.12 + integration/coverage 3.11 + nrt
 │       ├── nrt-nightly.yml           # Full NRT on main (cron + manual)
-│       └── frontend.yml              # CI: frontend lint + tests + build
+│       ├── frontend.yml              # CI: frontend lint + tests + build
+│       └── docker.yml                # CI: build both images + API smoke test
 ├── pyproject.toml                    # Ruff + mypy + coverage config
 ├── .pre-commit-config.yaml           # Local hooks (ruff, mypy, file hygiene)
+├── Dockerfile                        # API image (python:3.11-slim + requirements-api.txt)
+├── .dockerignore                     # Keeps datasets, models, outputs, venvs, .git out of the build
+├── docker-compose.yaml               # Local stack: api (8000) + frontend (8080)
 ├── requirements.txt
+├── requirements-api.txt              # API-only dependencies (no torch / ultralytics)
 ├── requirements-test.txt             # pytest, hypothesis, pytest-cov, ruff, mypy, pre-commit, HF
 └── pytest.ini
 ```
@@ -180,6 +190,7 @@ SportAI/
 | `tests/nrt/` | Slow model non-regression vs baseline | CI when inference paths change (3.11) |
 | Lint / pre-commit | Ruff + mypy (+ file hygiene hooks) | CI job `lint` (matrix 3.11–3.12) |
 | `frontend/` checks | ESLint + Vitest + type check / build | Workflow `frontend.yml` |
+| Docker / Cloud Run | API + frontend images, local compose, public demo | Workflow `docker.yml` (build + smoke test) |
 
 Production never imports training code. The only link between `trains/` and `pipeline/` is weight files (TorchScript `.pt` for the ball; Ultralytics `.pt` for players and court). Ball TrackNet training/export lives outside this repo today (pipeline only loads the exported TorchScript).
 
@@ -724,13 +735,90 @@ A summary holds the video name, fps, frame count, duration, `overlay_url`, per f
 **Frontend** (`frontend/`) — React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS:
 
 - `/` lists the analyses as cards; `/analyses/<id>` shows the overlay video with the **event timeline** under it (shots and bounces along the clip, rallies as bands; click an event to move the video to it), the rally stats and the **bounce map** (court seen from above, in / out), then one card per player (movement, serves / hits, heatmap).
-- In development, Vite forwards `/api` and `/files` to the API (`frontend/vite.config.ts`), so the browser only talks to Vite.
+- In development, Vite forwards `/api` and `/files` to the API (`frontend/vite.config.ts`), so the browser only talks to Vite. In Docker, nginx plays the same role (see [section 12](#12-docker-and-deployment)).
 - `frontend/src/api/types.ts` is generated from the API's OpenAPI schema: run `npm run gen:types` (API running) after changing `api/schemas.py`.
 - Tests: `npm test` (Vitest + Testing Library, fake API, no server needed). Details in [`frontend/README.md`](frontend/README.md).
 
 ---
 
-## 12. Tools
+## 12. Docker and deployment
+
+**Live demo:** <DEMO_URL> (Cloud Run scales to zero, so the first load can take a few seconds).
+
+The two parts of section 11 each have their own image:
+
+| Image | File | Content |
+|-------|------|---------|
+| API | [`Dockerfile`](Dockerfile) | `python:3.11-slim` + `requirements-api.txt` + `api/`, `pipeline/`, `utils/`; uvicorn on port 8000; reads the analyses from `/data` (`SPORTAI_OUTPUTS=/data`) |
+| Frontend | [`frontend/Dockerfile`](frontend/Dockerfile) | Multi-stage: a `node` stage runs `npm ci` + `npm run build`, then an `nginx:alpine` stage serves `dist/` and forwards `/api` and `/files` to the API |
+
+Design choices:
+
+- **Small API image (~540 MB)**: `requirements-api.txt` only holds what the API imports (FastAPI, uvicorn, OpenCV headless, NumPy, PyYAML, loguru). No torch / ultralytics: the API never runs the models.
+- **No data in the images**: the analyses are mounted on `/data` (a local folder with compose, a Cloud Storage bucket on Cloud Run). `.dockerignore` keeps `datasets/`, `models/`, `outputs/`, the venvs, `.git/` and `node_modules/` out of the build context.
+- **Layer cache**: the dependency files are copied and installed before the code, so a code change does not reinstall the dependencies.
+- **One frontend image for every environment**: [`frontend/default.conf.template`](frontend/default.conf.template) contains `proxy_pass ${API_URL};`. When the container starts, the nginx image runs `envsubst` on `/etc/nginx/templates/*.template` and writes `/etc/nginx/conf.d/default.conf`. Only environment variables are replaced, so nginx variables such as `$uri` are kept.
+- `try_files $uri /index.html` sends unknown paths (e.g. `/analyses/<id>`) to the React app, which handles the routing. `proxy_pass` has no trailing `/`, so the `/api/` prefix is kept. `proxy_ssl_server_name on` sends the API host name (SNI) when the API is in HTTPS (Cloud Run).
+
+### Local stack (docker compose)
+
+```bash
+docker compose up --build              # web app: http://localhost:8080, API: http://localhost:8000
+```
+
+- `api`: built from the repository root, port `8000`, `./outputs/tennis` mounted read-only on `/data`.
+- `frontend`: built from `frontend/`, port `8080` → `80`, `API_URL=http://api:8000` (on the compose network, a service name is a host name).
+
+### Google Cloud Run
+
+```mermaid
+flowchart LR
+    browser[Browser] --> front["sportai-frontend<br/>(nginx)"]
+    front -->|"/api, /files"| api["sportai-api<br/>(FastAPI)"]
+    api --> bucket["gs://sportai-demo-data<br/>mounted on /data"]
+```
+
+- Project `sportai-demo`, region `europe-west1`, images in the Artifact Registry repository `sportai`.
+- Both services are public (`--allow-unauthenticated`), limited to one instance (`--max-instances 1`) and scale to zero when unused.
+- Costs: a budget with a spending cap on Cloud Run, plus an alert-only budget.
+- The analyses live in a Cloud Storage bucket mounted read-only on `/data`. The Cloud Run service account only gets `roles/storage.objectViewer` on that bucket (least privilege).
+- Adding an analysis = copying its folder into the bucket, no redeploy needed.
+- A failed deploy does not break the demo: the previous revision keeps serving.
+
+Commands (PowerShell: keep the quotes around values that contain commas):
+
+```bash
+# Once
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com
+gcloud artifacts repositories create sportai --repository-format=docker --location=europe-west1
+gcloud auth configure-docker europe-west1-docker.pkg.dev
+
+# API
+docker build -t sportai-api .
+docker tag sportai-api europe-west1-docker.pkg.dev/sportai-demo/sportai/api:v1
+docker push europe-west1-docker.pkg.dev/sportai-demo/sportai/api:v1
+gcloud run deploy sportai-api --image europe-west1-docker.pkg.dev/sportai-demo/sportai/api:v1 --port 8000 --allow-unauthenticated --max-instances 1
+
+# Analyses: bucket mounted on /data
+gcloud storage buckets create gs://sportai-demo-data --location=europe-west1
+gcloud storage cp -r outputs/tennis/<id> gs://sportai-demo-data/
+gcloud storage buckets add-iam-policy-binding gs://sportai-demo-data --member="serviceAccount:<project number>-compute@developer.gserviceaccount.com" --role="roles/storage.objectViewer"
+gcloud run services update sportai-api --add-volume="name=data,type=cloud-storage,bucket=sportai-demo-data,readonly=true" --add-volume-mount="volume=data,mount-path=/data"
+
+# Frontend
+docker build -t sportai-frontend frontend
+docker tag sportai-frontend europe-west1-docker.pkg.dev/sportai-demo/sportai/frontend:v1
+docker push europe-west1-docker.pkg.dev/sportai-demo/sportai/frontend:v1
+gcloud run services describe sportai-api --format="value(status.url)"   # API URL, no trailing /
+gcloud run deploy sportai-frontend --image europe-west1-docker.pkg.dev/sportai-demo/sportai/frontend:v1 --port 80 --allow-unauthenticated --max-instances 1 --set-env-vars="API_URL=<API URL>"
+```
+
+To ship a new version, build and push a new tag (`v2`, ...) and run `gcloud run deploy` again with it.
+
+---
+
+
+## 13. Tools
 
 ### Ball annotator — `tools/ball_annotator/ball_anotator.py`
 
@@ -837,7 +925,7 @@ python utils/video_downloader.py
 
 ---
 
-## 13. Training and exporting a model
+## 14. Training and exporting a model
 
 Training packages under `trains/` are **not** imported by `pipeline/`.
 
@@ -933,7 +1021,7 @@ datasets/tennis/court_detection/test/
   *.txt              # sibling labels, or labels/ with same stems
 ```
 
-Each label line: `cls xc yc w h` then `x y v` × 14 (normalized), same as the NDJSON import. Metrics are described in §14.
+Each label line: `cls xc yc w h` then `x y v` × 14 (normalized), same as the NDJSON import. Metrics are described in §15.
 
 ```bash
 $env:SPORTAI_DEVICE="cpu"   # or cuda
@@ -946,7 +1034,7 @@ Reports: `outputs/tests/tennis_court_detection/report.md` (+ `.json`). Baseline:
 
 ---
 
-## 14. Tests and baselines
+## 15. Tests and baselines
 
 Three levels, one marker each (see `pytest.ini`). `unit` and `integration` are added automatically from the folder (`tests/conftest.py`): no decorator to write.
 
@@ -1104,7 +1192,7 @@ Then commit the files of `tests/baselines/tennis/`. Reports: `outputs/tests/<sui
 
 ---
 
-## 15. Lint and pre-commit
+## 16. Lint and pre-commit
 
 Config lives in [`pyproject.toml`](pyproject.toml) (Ruff + mypy) and [`.pre-commit-config.yaml`](.pre-commit-config.yaml).
 
@@ -1131,15 +1219,16 @@ The CI jobs **`unit`**, **`integration`**, **`coverage`** and **`lint`** run in 
 
 ---
 
-## 16. GitHub Actions
+## 17. GitHub Actions
 
-Three workflows:
+Four workflows:
 
 | Workflow | File | Role |
 |----------|------|------|
 | **Tests** | [`.github/workflows/pr-tests.yml`](.github/workflows/pr-tests.yml) | `unit`/`lint` matrix 3.11–3.12; `integration`/`coverage` on 3.11; NRT filtered |
 | **NRT Nightly** | [`.github/workflows/nrt-nightly.yml`](.github/workflows/nrt-nightly.yml) | Full NRT on `main` every night (Python 3.11, no path filter) |
 | **Frontend** | [`.github/workflows/frontend.yml`](.github/workflows/frontend.yml) | `npm ci`, ESLint, Vitest, type check + build of `frontend/` (only when `frontend/` changes) |
+| **Docker** | [`.github/workflows/docker.yml`](.github/workflows/docker.yml) | Builds the API and frontend images, checks `docker-compose.yaml`, starts the API container and calls `/api/analyses` |
 
 Model scores from the latest NRT on `main` are published to the repository **Wiki → Home** page (auto-generated charts from the `report.json` of every suite: ball, players, court, events).
 
@@ -1182,7 +1271,7 @@ flowchart LR
 **3. `coverage` (always, parallel, Python 3.11 only)**
 
 - Re-runs unit + integration with `pytest-cov`
-- Fails if total coverage < 60 % (omits TrackNet model + stats; see §14)
+- Fails if total coverage < 60 % (omits TrackNet model + stats; see §15)
 - Uploads `coverage.xml` artefact + Codecov
 
 **4. `lint` (always, parallel)**
@@ -1247,6 +1336,15 @@ Runs the full tennis NRT (every suite: ball, players, court, events) on the defa
 
 Same setup as the NRT job in **Tests** (Python **3.11**, CPU torch, HF cache, pytest, step summary, artefacts, **wiki Home publish**). Artefact name is `tennis-nrt-reports-nightly` (PR job uses `tennis-nrt-reports`). If `HF_TOKEN` is missing, the workflow **fails** (unlike PR forks, where a skip is acceptable).
 
+### Docker (`docker.yml`)
+
+| Trigger | When |
+|---------|------|
+| `pull_request` / `push` to `main` | Path-filtered: `api/`, `pipeline/`, `utils/`, `frontend/`, `Dockerfile`, `.dockerignore`, `docker-compose.yaml`, `requirements-api.txt`, or the workflow itself |
+| `workflow_dispatch` | Manual run |
+
+One job, `build`: `docker build` of both images, `docker compose config`, then the API container is started and `curl` calls `/api/analyses`, retrying until uvicorn listens (`--retry-connrefused --retry-all-errors`). On failure, the container logs are printed.
+
 ### Wiki Home (model results)
 
 After each NRT on `main` (nightly, push, or manual), CI regenerates the wiki from `outputs/tests/<suite id>/report.json` with [`scripts/render_wiki_home.py`](scripts/render_wiki_home.py) and [`.github/actions/publish-wiki`](.github/actions/publish-wiki). The suites are those of [`tests/nrt/suites.py`](tests/nrt/suites.py).
@@ -1265,7 +1363,7 @@ If `WIKI_TOKEN` is missing or `report.json` was not produced, the publish step w
 
 ---
 
-## 17. Hugging Face assets
+## 18. Hugging Face assets
 
 Large binaries are not in git (see `.gitignore`: `*.mp4`, `*.csv`, `*.pt`, `datasets/`).
 
@@ -1312,7 +1410,7 @@ Keep test clips short (5–15 seconds). TrackNet on CPU is only a few frames per
 
 ---
 
-## 18. How to extend the project
+## 19. How to extend the project
 
 ### Add a new model
 
@@ -1349,7 +1447,7 @@ No change to `run.py` for a new *tennis* model.
 
 ---
 
-## 19. Troubleshooting
+## 20. Troubleshooting
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
@@ -1368,6 +1466,9 @@ No change to `run.py` for a new *tennis* model.
 | mypy `[override]` when adding a model/stat | Subclass narrowed `Analysis` without generics | Inherit `Model[TennisAnalysis]` / `Stat[TennisAnalysis]` (see §3). |
 | `RuntimeError: operator torchvision::nms does not exist` | `torch` CPU wheel + mismatched `torchvision` from PyPI | Install both from the same index (see §9). |
 | Ball NRT fails with small metric drift (~0.005–0.01) | CPU nondeterminism | Inspect `report.md`; ball suite tolerance is `0.01`. Regenerate baseline on CPU only for intentional changes. |
+| `docker run`: `port is already allocated` | A local uvicorn or an old container already uses the port | Stop it (`docker ps`, `docker stop <id>`) or map another port (`-p 8001:8000`). |
+| Frontend container stops, nginx error on `${API_URL}` | The template was copied into `conf.d/`, so `envsubst` never ran | Copy it to `/etc/nginx/templates/default.conf.template` and set `API_URL`. |
+| Cloud Run revision fails to start, logs say `does not have storage.objects.list access` | The service account cannot read the bucket mounted on `/data` | Grant it `roles/storage.objectViewer` on the bucket, then redeploy. |
 
 ---
 
@@ -1415,4 +1516,7 @@ cd frontend; npm install; npm run dev     # http://localhost:5173
 
 # Frontend checks (from frontend/, same as CI)
 npm run lint; npm test; npm run build
+
+# Docker: API + web app (http://localhost:8080)
+docker compose up --build
 ```
